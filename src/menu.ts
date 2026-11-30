@@ -55,7 +55,7 @@ export interface MenuBlockPlace {
 const groups: string[][] = [
     ['cutBlock', 'copyBlock', 'duplicateBlock', 'switchBlock', 'comment', 'breakpoint', 'svgBlock', 'pngBlock', 'help'],
     ['copyBelow', 'duplicateBelow', 'svgBelow', 'pngBelow'],
-    ['copyScript', 'duplicateScript', 'saveScript', 'svgScript', 'pngScript', 'space', 'fold', 'scriptEditor', 'scriptRelations'],
+    ['copyScript', 'duplicateScript', 'saveScript', 'svgScript', 'pngScript', 'space', 'fold', 'lock', 'scriptEditor', 'scriptRelations'],
     ['deleteSelection'],
     ['showDefinition', 'editFunction', 'functionShape'],
     ['switchVariable', 'swapVariable']
