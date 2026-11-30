@@ -189,6 +189,8 @@ export interface MenuItem {
     enabled: boolean;
     callback(): void;
     _twPlusTransfer?: boolean;
+    /** The plain label of the host's paste, whose shown label also names what the clipboard holds. */
+    _twPlusPasteLabel?: string;
     /** Blockly draws a divider above an item that has this. */
     separator?: boolean;
     /** The icon the host draws beside the label. */
@@ -228,6 +230,10 @@ export interface BrowserHost extends ClipboardHost {
     URL: typeof URL;
     alert(message: string): void;
     setTimeout(callback: () => void, delay: number): unknown;
+    addEventListener(type: 'storage', listener: (event: StorageEvent) => void): void;
+    addEventListener(type: 'focus', listener: () => void): void;
+    removeEventListener(type: 'storage', listener: (event: StorageEvent) => void): void;
+    removeEventListener(type: 'focus', listener: () => void): void;
 }
 export interface ScriptTransferContext {
     vm: VMPort;

@@ -85,6 +85,18 @@ export function parseScript (text: string): ScriptFile {
     return validateScript(JSON.parse(text));
 }
 
+/** How many scripts and blocks a transfer holds: the top-level stacks, and every block that is not a shadow. */
+export function summarizeScript (script: ScriptFile): {scripts: number; blocks: number} {
+    let scripts = 0;
+    let blocks = 0;
+    for (const block of script.blocks) {
+        if (block.shadow) continue;
+        blocks++;
+        if (block.topLevel || !block.parent) scripts++;
+    }
+    return {scripts, blocks};
+}
+
 export function exportScript (vm: VMPort, target: TargetPort, rootId: string): ScriptFile {
     // A transfer represents a complete stack, even when its context menu was opened on a child.
     const ancestors = new Set();

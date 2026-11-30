@@ -78,6 +78,10 @@ export function createScriptClipboard (host: ClipboardHost = globalThis as unkno
             } catch { /* Permission denial falls back to same-origin transport. */ }
             return readLocal();
         },
+        /** The same-origin script, read now without the OS clipboard, so a menu can name it as it opens. */
+        peek () {
+            return readLocal();
+        },
         dispose () {
             channel?.close();
             host.removeEventListener?.('storage', onStorage);
