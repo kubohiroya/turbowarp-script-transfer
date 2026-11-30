@@ -101,6 +101,19 @@ test('items of other packages join the group their role names', () => {
     ]);
 });
 
+test('locking changes to this script follows folding it', () => {
+    const extra = [
+        item('このスクリプトを個別の画面で編集する', {_twPlusMenuRole: 'scriptEditor'}),
+        item('このスクリプトの変更をロックする', {_twPlusMenuRole: 'lock'}),
+        item('このスクリプトを折りたたむ', {_twPlusMenuRole: 'fold'})
+    ];
+    const texts = shown(finalizeTransferMenu(blockMenu([], middle, extra), {addonMessages}));
+    const fold = texts.indexOf('このスクリプトを折りたたむ');
+    assert.notEqual(fold, -1);
+    assert.deepEqual(texts.slice(fold, fold + 3),
+        ['このスクリプトを折りたたむ', 'このスクリプトの変更をロックする', 'このスクリプトを個別の画面で編集する']);
+});
+
 test('variables to switch to and the sprite-wide replacement form the variable group', () => {
     const extra = [item('スプライト内のリストを一括切り替え', {separator: true}),
         item('スコア', {_twPlusMenuRole: 'switchVariableChoice', _twPlusMenuKind: 'list'}),
