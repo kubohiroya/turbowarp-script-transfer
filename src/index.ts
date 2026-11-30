@@ -5,7 +5,8 @@ import type {
     ScriptTransferContext, StageMenus, StageTransferContext, WorkspacePort
 } from './types.js';
 export type * from './types.js';
-import {exportScript, importScript, importScriptWithReceipt, parseScript, MAX_BYTES} from './format.js';
+import {exportScript, importScript, importScriptWithReceipt, parseScript, summarizeScript, MAX_BYTES} from './format.js';
+import type {ScriptFile} from './types.js';
 import {createScriptClipboard, scratchblocksText} from './clipboard.js';
 import {installScriptDrag} from './script-drag.js';
 import {exportStage, importStage} from './stage.js';
@@ -21,6 +22,23 @@ const labels = (locale = 'en') => String(locale).startsWith('ja') ? {
     exportStage: 'ステージを書き出し', importStage: 'ステージを読み込み（追加）', error: '読み込み・書き出しに失敗しました'
 } : {import: 'Load from File…', paste: 'Paste',
     exportStage: 'Export Stage', importStage: 'Import Stage (add)', error: 'Transfer failed'};
+
+/**
+ * The paste item's label, naming what the clipboard holds: "貼り付け：2つのスクリプト（計10個のブロック）".
+ * Without a known script it is the plain label.
+ */
+export function pasteLabel (script: ScriptFile | null | undefined, locale = 'en'): string {
+    const plain = labels(locale).paste;
+    if (!script) return plain;
+    const {scripts, blocks} = summarizeScript(script);
+    if (!scripts) return plain;
+    if (String(locale).startsWith('ja')) {
+        return `${plain}：${scripts}つのスクリプト（${scripts > 1 ? '計' : ''}${blocks}個のブロック）`;
+    }
+    const stacks = scripts === 1 ? '1 script' : `${scripts} scripts`;
+    const count = blocks === 1 ? '1 block' : `${blocks} blocks`;
+    return `${plain}: ${stacks} (${scripts > 1 ? `${count} in all` : count})`;
+}
 
 function download (host: BrowserHost, data: Blob | string, filename: string, type?: string): void {
     const blob = data instanceof host.Blob ? data : new host.Blob([data], {type});
@@ -95,11 +113,25 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
     const report = (error: unknown) => { onError(error); host.alert(`${text.error}: ${error instanceof Error ? error.message : String(error)}`); };
     const clipboard = projectTransfer ? null : createScriptClipboard(host);
     let disposed = false;
+    // The OS clipboard can only be read asynchronously, so the menu names the script last seen there:
+    // read again whenever the window comes back to the front, and after every copy and paste here.
+    let seen: ScriptFile | null = null;
+    const look = () => {
+        if (!projectTransfer || disposed) return;
+        projectTransfer.read().then(raw => { seen = raw === null ? null : parseScript(raw); }, () => { seen = null; });
+    };
+    if (projectTransfer) {
+        look();
+        host.addEventListener?.('focus', look);
+    }
+    const known = () => projectTransfer ? seen : clipboard!.peek();
     const run = (action: () => unknown) => () => { Promise.resolve().then(action).catch(report); };
     const copy = (block: RenderedBlock) => {
         const script = exportScript(vm, vm.editingTarget, block.id);
         const plain = scratchblocksText(block.getRootBlock());
-        return projectTransfer ? projectTransfer.copy(JSON.stringify(script), plain) : clipboard!.copy(script, plain);
+        if (!projectTransfer) return clipboard!.copy(script, plain);
+        seen = script;
+        return projectTransfer.copy(JSON.stringify(script), plain).catch(error => { look(); throw error; });
     };
     const position = () => {
         const metrics = workspace.getMetrics();
@@ -109,6 +141,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
         const target = vm.editingTarget;
         const script = projectTransfer ? await projectTransfer.read().then(raw => raw === null ? null : parseScript(raw)) :
             await clipboard!.read();
+        if (projectTransfer) seen = script;
         if (disposed || target !== vm.editingTarget || !canUse()) return true;
         if (!script) return false;
         if (projectTransfer) await receive(target, script);
@@ -145,7 +178,8 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
                     if (!disposed && target === vm.editingTarget && canUse()) await importScript(vm, target, script, {position: position()});
                 }, report);
             }});
-            items.push({_twPlusTransfer: true, text: text.paste, enabled: true, twPlusMenuIcon: 'paste', callback: run(paste)});
+            items.push({_twPlusTransfer: true, _twPlusPasteLabel: text.paste,
+                text: pasteLabel(known(), locale), enabled: true, twPlusMenuIcon: 'paste', callback: run(paste)});
         }
     }});
     const onKey = (event: KeyboardEvent) => {
@@ -169,6 +203,7 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
     return {dispose () {
         disposed = true;
         document.removeEventListener('keydown', onKey, true);
+        host.removeEventListener?.('focus', look);
         clipboard?.dispose();
         detachDrag?.();
         install.contexts.delete(workspace);
@@ -197,11 +232,11 @@ export function stageTransferMenu ({vm, locale, document, deserializeBlocks, Zip
 
 
 // The GUI calls this after its addons have offered their menu items. Keep the host's script
-// paste when an addon also offers the window-local clipboard under the same label, and put a
+// paste when an addon also offers the window-local clipboard under the plain paste label, and put a
 // block menu in order. `addonMessages` are the GUI's addon strings, to know editor-devtools' items.
 export function finalizeTransferMenu<T extends MenuItem> (items: T[],
     {addonMessages}: {addonMessages?: Record<string, unknown>} = {}): T[] {
-    const labels = new Set(items.filter(item => item._twPlusTransfer).map(item => item.text));
+    const labels = new Set(items.filter(item => item._twPlusTransfer).map(item => item._twPlusPasteLabel ?? item.text));
     return orderBlockMenu(items.filter(item => item._twPlusTransfer || !labels.has(item.text)), addonMessages);
 }
 
