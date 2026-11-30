@@ -181,6 +181,7 @@ export interface RenderedBlock {
     }[];
     isShadow(): boolean;
     getNextBlock?(): RenderedBlock | null;
+    getParent?(): RenderedBlock | null;
     getRootBlock(): RenderedBlock;
 }
 export interface MenuItem {
@@ -194,6 +195,12 @@ export interface MenuItem {
     twPlusMenuIcon?: string;
     _twPlusMenuRole?: string;
     _twPlusMenuLabels?: Record<string, string>;
+    /** Where the block sits, which `orderBlockMenu` reads to merge scopes that hold the same blocks. */
+    _twPlusMenuBlock?: {top: boolean; last: boolean; type?: string};
+    /** What the item acts on, which `orderBlockMenu` groups the menu by. */
+    _twPlusMenuKind?: string;
+    /** The choices the host shows in a submenu of this item. */
+    twPlusSubmenu?: MenuItem[];
     [key: string]: unknown;
 }
 export type ContextMenuMethod = (this: RenderedBlock | WorkspacePort, ...args: unknown[]) => unknown;

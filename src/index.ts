@@ -9,20 +9,17 @@ import {exportScript, importScript, importScriptWithReceipt, parseScript, MAX_BY
 import {createScriptClipboard, scratchblocksText} from './clipboard.js';
 import {installScriptDrag} from './script-drag.js';
 import {exportStage, importStage} from './stage.js';
-import {markCoreMenuItems, orderBlockMenu} from './menu.js';
+import {blockMenuLabels, markCoreMenuItems, orderBlockMenu, type MenuBlockPlace} from './menu.js';
+export {blockMenuLabels, type MenuBlockPlace, type MenuLocaleLabels} from './menu.js';
 export * from './format.js';
 export * from './clipboard.js';
 export * from './stage.js';
 export * from './project-json-transfer.js';
 
 const labels = (locale = 'en') => String(locale).startsWith('ja') ? {
-    export: 'かたまりをファイルに保存…', import: 'ファイルから読み込み…', copy: 'かたまりごとコピー', paste: '貼り付け',
-    cutBlock: 'このブロックだけ切り取り', copyBlock: 'このブロックだけコピー', copyBelow: 'ここから下をコピー',
-    space: 'このかたまりの下を空けて整列',
+    import: 'ファイルから読み込み…', paste: '貼り付け',
     exportStage: 'ステージを書き出し', importStage: 'ステージを読み込み（追加）', error: '読み込み・書き出しに失敗しました'
-} : {export: 'Save Stack to File…', import: 'Load from File…', copy: 'Copy Whole Stack', paste: 'Paste',
-    cutBlock: 'Cut This Block Only', copyBlock: 'Copy This Block Only', copyBelow: 'Copy From Here Down',
-    space: 'Tidy Up, Leaving Room Below This Stack',
+} : {import: 'Load from File…', paste: 'Paste',
     exportStage: 'Export Stage', importStage: 'Import Stage (add)', error: 'Transfer failed'};
 
 function download (host: BrowserHost, data: Blob | string, filename: string, type?: string): void {
@@ -130,14 +127,15 @@ export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, l
         if (isBlock) {
             if (block.isInFlyout || block.isShadow() || !vm.editingTarget.blocks.getBlock(block.id)) return;
             markCoreMenuItems(items, ScratchBlocks.Msg);
-            const {cutBlock, copyBlock, copyBelow, space} = text;
-            items.push({text: text.export, enabled: true, _twPlusMenuRole: 'save', twPlusMenuIcon: 'export',
+            const menu = blockMenuLabels(locale);
+            const place: MenuBlockPlace = {top: !block.getParent?.(), last: !block.getNextBlock?.(), type: block.type};
+            items.push({text: menu.saveScript, enabled: true, _twPlusMenuRole: 'saveScript', twPlusMenuIcon: 'export',
                 callback: run(() => {
                     const data = exportScript(vm, vm.editingTarget, block.id);
                     download(host, JSON.stringify(data, null, 2), 'script.blocks3', 'application/json');
                 })});
-            items.push({text: text.copy, enabled: true, _twPlusMenuRole: 'copyStack', twPlusMenuIcon: 'copy',
-                _twPlusMenuLabels: {cutBlock, copyBlock, copyBelow, space}, callback: run(() => copy(block))});
+            items.push({text: menu.copyScript, enabled: true, _twPlusMenuRole: 'copyScript', twPlusMenuIcon: 'copy',
+                _twPlusMenuLabels: menu, _twPlusMenuBlock: place, callback: run(() => copy(block))});
         } else {
             items.push({text: text.import, enabled: true, twPlusMenuIcon: 'import', callback: () => {
                 const target = vm.editingTarget;
