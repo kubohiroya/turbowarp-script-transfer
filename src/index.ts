@@ -107,11 +107,11 @@ function installMenus (ScratchBlocks: ScratchBlocksPort): MenuInstallation {
 }
 
 export function attachScriptTransfer ({vm, workspace, ScratchBlocks, document, locale = 'en',
-    canUse = () => true, projectTransfer, onError = () => {}}: ScriptTransferContext): {dispose(): void} {
+    canUse = () => true, projectTransfer, sharedClipboard, onError = () => {}}: ScriptTransferContext): {dispose(): void} {
     const host = document.defaultView as unknown as BrowserHost;
     const text = labels(locale);
     const report = (error: unknown) => { onError(error); host.alert(`${text.error}: ${error instanceof Error ? error.message : String(error)}`); };
-    const clipboard = projectTransfer ? null : createScriptClipboard(host);
+    const clipboard = projectTransfer ? null : createScriptClipboard(host, sharedClipboard);
     let disposed = false;
     // The OS clipboard can only be read asynchronously, so the menu names the script last seen there:
     // read again whenever the window comes back to the front, and after every copy and paste here.

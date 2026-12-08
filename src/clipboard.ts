@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type {ClipboardHost, RenderedBlock, ScriptFile} from './types.js';
+import type {ClipboardHost, RenderedBlock, ScriptFile, SharedScriptClipboard} from './types.js';
 import {parseScript, validateScript} from './format.js';
 export const CLIPBOARD_MIME = 'web application/x.turbowarp.blocks3+json';
 const CHANNEL = 'tw-plus-script-clipboard-v1';
 
-export function createScriptClipboard (host: ClipboardHost = globalThis as unknown as ClipboardHost) {
+export function createScriptClipboard (host: ClipboardHost = globalThis as unknown as ClipboardHost, shared?: SharedScriptClipboard) {
     let current: {time: number; script: ScriptFile} | null = null;
     let channel: BroadcastChannel | undefined;
     const accept = (input: unknown) => {
@@ -17,10 +17,16 @@ export function createScriptClipboard (host: ClipboardHost = globalThis as unkno
             }
         } catch { /* Ignore unrelated or invalid same-origin messages. */ }
     };
+    const readShared = () => {
+        try { if (shared?.available()) accept(shared.latest()); } catch { /* The shared channel is optional. */ }
+    };
     const readLocal = () => {
         try { accept(JSON.parse(host.localStorage.getItem(CHANNEL) || 'null')); } catch { /* Storage may be disabled. */ }
+        readShared();
         return current?.script || null;
     };
+    let unsubscribe: (() => void) | undefined;
+    try { unsubscribe = shared?.subscribe(accept); } catch { /* The shared channel is optional. */ }
     try {
         channel = new host.BroadcastChannel(CHANNEL);
         channel.onmessage = event => {
@@ -39,6 +45,11 @@ export function createScriptClipboard (host: ClipboardHost = globalThis as unkno
             current = {time: Math.max(Date.now(), (current?.time || 0) + 1), script};
             try { host.localStorage.setItem(CHANNEL, JSON.stringify(current)); } catch { /* Quota or private browsing. */ }
             try { channel?.postMessage(current); } catch { /* A closed channel must not break local copying. */ }
+            // The shared channel also carries scripts too large for localStorage to other tabs.
+            // Not awaited: the OS clipboard write below must stay within the user's gesture.
+            if (shared?.available()) {
+                try { shared.put(current).catch(() => { /* The existing channel was written. */ }); } catch { /* Same. */ }
+            }
             try {
                 const item = new host.ClipboardItem({
                     [CLIPBOARD_MIME]: new host.Blob([JSON.stringify({...script, clipboardTime: current.time})], {type: 'application/x.turbowarp.blocks3+json'}),
@@ -84,6 +95,7 @@ export function createScriptClipboard (host: ClipboardHost = globalThis as unkno
         },
         dispose () {
             channel?.close();
+            try { unsubscribe?.(); } catch { /* Already gone. */ }
             host.removeEventListener?.('storage', onStorage);
         }
     };
