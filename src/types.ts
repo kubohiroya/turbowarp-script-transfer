@@ -235,6 +235,25 @@ export interface BrowserHost extends ClipboardHost {
     removeEventListener(type: 'storage', listener: (event: StorageEvent) => void): void;
     removeEventListener(type: 'focus', listener: () => void): void;
 }
+/** A copied script with the time it was copied; the newer one wins. */
+export interface SharedScriptEntry {
+    time: number;
+    script: unknown;
+}
+/**
+ * An optional channel that shares the clipboard between tabs through something other than this package's own
+ * localStorage and BroadcastChannel (TurboWarp Plus Editor passes its workspace hub). The existing channel is
+ * still written, so a tab without it, or one whose channel goes away, still receives the script.
+ */
+export interface SharedScriptClipboard {
+    /** True while the channel can be used. */
+    available(): boolean;
+    /** The newest entry the channel has, read synchronously so a menu can name it as it opens. */
+    latest(): SharedScriptEntry | null;
+    put(entry: SharedScriptEntry): Promise<void>;
+    /** Returns a function that stops listening. */
+    subscribe(listener: (entry: SharedScriptEntry) => void): () => void;
+}
 export interface ScriptTransferContext {
     vm: VMPort;
     workspace: WorkspacePort;
@@ -243,6 +262,8 @@ export interface ScriptTransferContext {
     locale?: string;
     canUse?: () => boolean;
     projectTransfer?: ProjectJSONTransfer;
+    /** Not used with `projectTransfer`. */
+    sharedClipboard?: SharedScriptClipboard;
     onError?: (error: unknown) => void;
 }
 export interface ActivationEvent {stopPropagation(): void}
